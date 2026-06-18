@@ -1,0 +1,29 @@
+sequenceDiagram
+    participant Client
+    participant Cmd as Command Service
+    participant Redis as Redis (In-Memory)
+    participant Kafka as Kafka (WAL)
+    participant Query as Query Service
+    participant PG as PostgreSQL (Source of Truth)
+    participant Rec as Reconciliation
+
+    Client->>Cmd: POST /orders/buy (BUY market)
+    Cmd->>Redis: EVAL market-buy.lua
+    Note over Redis: Atomic: check balance +<br/>deduct + add gold +<br/>reduce stock + XADD trade
+    Redis-->>Cmd: EXECUTED (balance, trade_id)
+    Cmd->>Kafka: publish TradeExecuted
+    Cmd-->>Client: 200 OK
+
+    Kafka->>Query: consume TradeExecuted
+    Query->>PG: INSERT trade + UPDATE wallet
+
+    Kafka->>Rec: consume TradeExecuted
+    Rec->>Redis: GET wallet state
+    Rec->>Rec: Compare expected vs actual
+    alt Match
+        Rec->>PG: INSERT reconciliation_log (PASS)
+    else Discrepancy
+        Rec->>Rec: 🚨 Alert + Auto-fix
+        Rec->>PG: INSERT reconciliation_log (FAIL)
+        Rec->>Rec: Rebuild Redis from Kafka snapshot
+    end

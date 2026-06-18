@@ -1,0 +1,14 @@
+{
+  "name": "reconciliation-service",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch src/index.ts",
+    "start": "bun run src/index.ts"
+  },
+  "dependencies": {
+    "ioredis": "^5.6.1",
+    "postgres": "^3.4.9",
+    "kafkajs": "^2.2.4"
+  }
+}

@@ -1,0 +1,75 @@
+services:
+  # ── Infrastructure ──
+  postgres-order:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: order_db
+      POSTGRES_USER: trader
+      POSTGRES_PASSWORD: trading123
+    ports: ["5433:5432"]
+    volumes:
+      - ./order-service/setup-db.sql:/docker-entrypoint-initdb.d/01-setup.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trader -d order_db"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  postgres-wallet:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: wallet_db
+      POSTGRES_USER: trader
+      POSTGRES_PASSWORD: trading123
+    ports: ["5434:5432"]
+    volumes:
+      - ./wallet-service/setup-db.sql:/docker-entrypoint-initdb.d/01-setup.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trader -d wallet_db"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  postgres-inventory:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: inventory_db
+      POSTGRES_USER: trader
+      POSTGRES_PASSWORD: trading123
+    ports: ["5435:5432"]
+    volumes:
+      - ./inventory-service/setup-db.sql:/docker-entrypoint-initdb.d/01-setup.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trader -d inventory_db"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v25.1.1
+    command:
+      - redpanda start
+      - --smp 1
+      - --memory 512M
+      - --overprovisioned
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --pandaproxy-addr internal://0.0.0.0:8082,external://0.0.0.0:18082
+    ports:
+      - "19092:19092"
+      - "18082:18082"
+      - "19644:9644"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
